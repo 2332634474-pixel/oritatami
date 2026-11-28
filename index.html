@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oritatami · 双世界果冻透镜</title>
+  <style>
+    :root {
+      --bg: #0c0e13;
+      --panel: #141720;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #e8ecf4;
+      --muted: #8b93a7;
+      --accent: #7dd3fc;
+      --pill-radius: 9999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 35%, #171b26 0%, #0c0e13 70%);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    .stage-wrap {
+      width: min(94vw, 1120px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 20px 12px;
+    }
+
+    .header-bar {
+      width: 100%;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 8px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #f3f6fc;
+    }
+
+    .title-group span {
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .hint-text {
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* Rounded frame embedding 176x50 pill track */
+    .pill-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 176 / 50;
+      border-radius: var(--pill-radius);
+      padding: 6px;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.45));
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.65),
+        inset 0 1px 1px rgba(255, 255, 255, 0.18),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.6);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .pill-frame.dragging {
+      cursor: grabbing;
+    }
+
+    .pill-inner {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 176 / 50;
+      border-radius: var(--pill-radius);
+      overflow: hidden;
+      background: #101218;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    canvas#glCanvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: var(--pill-radius);
+    }
+
+    /* Dark capsule at bottom edge of lens displaying time */
+    .time-capsule {
+      position: absolute;
+      bottom: 5px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 3px 10px;
+      border-radius: 9999px;
+      background: rgba(10, 12, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #f4f7ff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(10px, 1.15vw, 13px);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.25s ease;
+    }
+
+    .time-capsule .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .controls-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 0 4px;
+    }
+
+    .acts-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .act-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .act-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text);
+    }
+
+    .act-btn.active {
+      background: rgba(125, 211, 252, 0.16);
+      border-color: rgba(125, 211, 252, 0.5);
+      color: #e0f2fe;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.18);
+    }
+
+    .action-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tool-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      padding: 6px 13px;
+      border-radius: 9999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tool-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .tool-btn.active {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #d1fae5;
+    }
+
+    .lore-card {
+      width: 100%;
+      background: rgba(20, 23, 32, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    .lore-col h3 {
+      margin: 0 0 4px 0;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .lore-col p {
+      margin: 0;
+      color: #d5dce8;
+    }
+
+    .lore-col.inside h3 {
+      color: #7dd3fc;
+    }
+
+    @media (max-width: 640px) {
+      .header-bar {
+        flex-direction: column;
+        gap: 4px;
+      }
+      .act-btn {
+        padding: 5px 9px;
+        font-size: 0.72rem;
+      }
+      .time-capsule {
+        bottom: 3px;
+        padding: 2px 7px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrap">
+    <div class="header-bar">
+      <div class="title-group">
+        <h1>ORITATAMI · 折叠的一天</h1>
+        <span>176×50 双世界像素着色器</span>
+      </div>
+      <div class="hint-text">拖拽球体 / 滚轮 / ← → 方向键巡游 · 松手果冻回弹</div>
+    </div>
+
+    <div class="pill-frame" id="pillFrame" aria-label="176x50 双世界交互轨道">
+      <div class="pill-inner">
+        <canvas id="glCanvas"></canvas>
+        <div class="time-capsule" id="timeCapsule">
+          <span class="dot" id="capsuleDot"></span>
+          <span id="capsuleTime">07:00</span>
+          <span id="capsuleAct">早公寓</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="acts-nav" id="actsNav">
+        <button class="act-btn active" data-x="20" data-act="0">07:00 早公寓</button>
+        <button class="act-btn" data-x="61" data-act="1">08:15 早地铁</button>
+        <button class="act-btn" data-x="88" data-act="2">09:30 办公室</button>
+        <button class="act-btn" data-x="114" data-act="3">18:30 晚地铁</button>
+        <button class="act-btn" data-x="151" data-act="4">20:30 夜公寓</button>
+      </div>
+      <div class="action-btns">
+        <button class="tool-btn" id="autoPlayBtn">▶ 自动巡游</button>
+        <button class="tool-btn" id="resetBtn">↺ 回到 07:00</button>
+      </div>
+    </div>
+
+    <div class="lore-card" id="loreCard">
+      <div class="lore-col">
+        <h3>镜外 · 低饱和素描灰</h3>
+        <p id="outsideDesc">百叶窗透出清晨微光，桌上的咖啡与墙面 SMF 画作安静陈列。</p>
+      </div>
+      <div class="lore-col inside">
+        <h3>镜内 · 高饱和全彩发光</h3>
+        <p id="insideDesc">画作化作霓虹灯牌，头顶红闪低电提示，咖啡杯腾起星辰粒子。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const W = 176;
+      const H = 50;
+      const GROUND_Y = 41;
+
+      const ACT_INFO = [
+        {
+          name: '早公寓',
+          color: '#fbbf24',
+          out: '百叶窗透出清晨微光，桌上的咖啡与墙面 SMF 画作安静陈列。',
+          inDesc: '画作化作霓虹灯牌，头顶红闪低电提示，咖啡杯腾起星辰粒子。'
+        },
+        {
+          name: '早地铁',
+          color: '#22d3ee',
+          out: '隧道灯光掠过车窗，头顶吊环随列车轻微晃动。',
+          inDesc: '戴上青色发光降噪耳机，周围漂浮起轻盈的彩色音符。'
+        },
+        {
+          name: '办公室',
+          color: '#fb923c',
+          out: '窗外从白昼渐变为夜色，17:00 起桌面台灯自动亮起。',
+          inDesc: '显示器变成眨眼的橘猫，头顶电池掉电并在加班时红闪告警。'
+        },
+        {
+          name: '晚地铁',
+          color: '#c084fc',
+          out: '归途夜景车厢内，车窗外城市灯火在夜色中飞逝。',
+          inDesc: '车窗化为紫罗兰星夜，星尘灵蝶翩跹，头顶浮现温暖小房子。'
+        },
+        {
+          name: '夜公寓',
+          color: '#4ade80',
+          out: '回到夜色公寓，22:45 熄灯入睡，头顶飘起柔和的 Zzz。',
+          inDesc: '化作梦境水晶球，灵蝶绕弯月与云朵飞舞，电量恢复满格绿电。'
+        }
+      ];
+
+      // Offscreen 176x50 pixel canvases (Albedo & Emission for Outside & Inside)
+      function makePixelCanvas() {
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d', { willReadFrequently: false });
+        ctx.imageSmoothingEnabled = false;
+        return { canvas: c, ctx };
+      }
+
+      const outAlbedo = makePixelCanvas();
+      const outEmiss = makePixelCanvas();
+      const inAlbedo = makePixelCanvas();
+      const inEmiss = makePixelCanvas();
+
+      // Helper: wrap x into [0, 176)
+      function wrapX(x) {
+        return ((x % W) + W) % W;
+      }
+
+      // Draw pixel rect with X-axis periodic wraparound
+      function pxRect(ctx, x, y, w, h, color) {
+        ctx.fillStyle = color;
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const iw = Math.max(1, Math.floor(w));
+        const ih = Math.max(1, Math.floor(h));
+        const wx = wrapX(ix);
+        if (wx + iw <= W) {
+          ctx.fillRect(wx, iy, iw, ih);
+        } else {
+          const first = W - wx;
+          ctx.fillRect(wx, iy, first, ih);
+          ctx.fillRect(0, iy, iw - first, ih);
+        }
+      }
+
+      function px(ctx, x, y, color) {
+        pxRect(ctx, x, y, 1, 1, color);
+      }
+
+      // 4x4 Bayer threshold matrix for deterministic act dissolve
+      const BAYER_4X4 = [
+        [0, 8, 2, 10],
+        [12, 4, 14, 6],
+        [3, 11, 1, 9],
+        [15, 7, 13, 5]
+      ];
+
+      function getActIndex(x) {
+        const wx = wrapX(x);
+        if (wx < 49) return 0;
+        if (wx < 74) return 1;
+        if (wx < 102) return 2;
+        if (wx < 127) return 3;
+        return 4;
+      }
+
+      // Map x in [0, 176) to minutes from 00:00 (07:00=420 -> 23:30=1410)
+      function xToMinutes(x) {
+        const wx = wrapX(x);
+        if (wx < 49) return 420 + (wx / 49) * 75;
+        if (wx < 74) return 495 + ((wx - 49) / 25) * 75;
+        if (wx < 102) return 570 + ((wx - 74) / 28) * 540;
+        if (wx < 127) return 1110 + ((wx - 102) / 25) * 120;
+        return 1230 + ((wx - 127) / 49) * 180;
+      }
+
+      function formatTime(mins) {
+        const m = Math.floor(mins) % 1440;
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const mm = String(m % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      // Unified foreground 1px-outlined sprite helper
+      function drawOutlinedBox(ctx, x, y, w, h, fill, outline = '#12141c') {
+        pxRect(ctx, x - 1, y, w + 2, h, outline);
+        pxRect(ctx, x, y - 1, w, h + 2, outline);
+        pxRect(ctx, x, y, w, h, fill);
+      }
+
+      // Draw protagonist locked at lens center X, with posture matching act
+      function drawProtagonist(aCtx, eCtx, cx, actIdx, isInside, t, mins) {
+        const x = Math.round(cx);
+        const walkPhase = Math.sin(cx * 0.65);
+        const bob = actIdx === 4 && mins >= 1365 ? 0 : Math.round(Math.abs(Math.sin(cx * 0.45)) * 1);
+        const outline = isInside ? '#141122' : '#1b1d24';
+
+        // Sleeping pose at night apartment after 22:45
+        if (actIdx === 4 && mins >= 1365) {
+          // Lying down on futon/bed
+          pxRect(aCtx, x - 6, GROUND_Y - 5, 12, 4, outline);
+          pxRect(aCtx, x - 5, GROUND_Y - 4, 10, 3, isInside ? '#818cf8' : '#787d8a');
+          // Head
+          pxRect(aCtx, x - 8, GROUND_Y - 6, 4, 4, outline);
+          pxRect(aCtx, x - 7, GROUND_Y - 5, 3, 3, isInside ? '#fde68a' : '#b8bcc8');
+          // Floating Zzz outside (and dream glow inside)
+          const zStep = Math.floor((t * 2.2) % 14);
+          px(aCtx, x - 5 + Math.floor(zStep * 0.3), GROUND_Y - 9 - zStep, isInside ? '#a5f3fc' : '#9ca3af');
+          px(aCtx, x - 4 + Math.floor(zStep * 0.3), GROUND_Y - 9 - zStep, isInside ? '#a5f3fc' : '#9ca3af');
+          if (isInside) {
+            px(eCtx, x - 5 + Math.floor(zStep * 0.3), GROUND_Y - 9 - zStep, '#67e8f9');
+          }
+          return;
+        }
+
+        const baseY = GROUND_Y - bob;
+        const isSitting = actIdx === 2; // Office sitting at desk
+
+        // Legs
+        if (isSitting) {
+          pxRect(aCtx, x - 2, baseY - 4, 5, 2, outline);
+          pxRect(aCtx, x - 1, baseY - 3, 4, 1, isInside ? '#334155' : '#4b505c');
+          pxRect(aCtx, x + 2, baseY - 3, 2, 3, isInside ? '#1e293b' : '#3a3e47');
+        } else {
+          const lOff = Math.round(walkPhase * 1.5);
+          pxRect(aCtx, x - 2 + lOff, baseY - 5, 2, 5, outline);
+          pxRect(aCtx, x + lOff, baseY - 5, 2, 5, outline);
+          pxRect(aCtx, x - 1 + lOff, baseY - 4, 1, 4, isInside ? '#3b4b75' : '#555966');
+          pxRect(aCtx, x + 1 - lOff, baseY - 4, 1, 4, isInside ? '#2b395c' : '#464a54');
+        }
+
+        // Torso
+        const torsoY = isSitting ? baseY - 10 : baseY - 11;
+        drawOutlinedBox(aCtx, x - 2, torsoY, 5, 6, isInside ? '#38bdf8' : '#7b808c', outline);
+        // Collar / bag strap
+        px(aCtx, x, torsoY + 1, isInside ? '#f472b6' : '#a1a6b3');
+
+        // Head
+        const headY = torsoY - 5;
+        drawOutlinedBox(aCtx, x - 2, headY, 5, 5, isInside ? '#fed7aa' : '#c6c9d1', outline);
+        // Hair
+        pxRect(aCtx, x - 2, headY - 1, 5, 2, isInside ? '#1e1b4b' : '#2a2d36');
+        px(aCtx, x - 2, headY + 1, isInside ? '#1e1b4b' : '#2a2d36');
+        // Eye
+        px(aCtx, x + 1, headY + 2, outline);
+
+        // Act-specific protagonist accessories & easter eggs (Inside world)
+        if (isInside) {
+          // Act 1: 07:00 Red blinking low battery
+          if (actIdx === 0) {
+            const blink = Math.sin(t * 7.5) > 0;
+            const bx = x - 3;
+            const by = headY - 7;
+            pxRect(aCtx, bx, by, 6, 4, '#141122');
+            px(aCtx, bx + 6, by + 1, '#141122');
+            px(aCtx, bx + 6, by + 2, '#141122');
+            pxRect(aCtx, bx + 1, by + 1, 4, 2, '#1f172a');
+            if (blink) {
+              pxRect(aCtx, bx + 1, by + 1, 2, 2, '#ff2e54');
+              pxRect(eCtx, bx + 1, by + 1, 2, 2, '#ff2e54');
+            }
+          }
+
+          // Act 2: 08:15 Cyan noise-canceling headphones + floating notes
+          if (actIdx === 1) {
+            pxRect(aCtx, x - 3, headY, 1, 3, '#00f5d4');
+            pxRect(aCtx, x + 3, headY, 1, 3, '#00f5d4');
+            pxRect(aCtx, x - 2, headY - 2, 5, 1, '#00f5d4');
+            pxRect(eCtx, x - 3, headY, 1, 3, '#00f5d4');
+            pxRect(eCtx, x + 3, headY, 1, 3, '#00f5d4');
+            // Music notes
+            const ny1 = headY - 4 - Math.round((t * 8) % 6);
+            const ny2 = headY - 6 - Math.round((t * 8 + 3) % 6);
+            px(aCtx, x - 6, ny1, '#f472b6');
+            px(aCtx, x - 5, ny1 - 1, '#f472b6');
+            px(eCtx, x - 6, ny1, '#f472b6');
+            px(aCtx, x + 6, ny2, '#38bdf8');
+            px(aCtx, x + 7, ny2 - 1, '#38bdf8');
+            px(eCtx, x + 6, ny2, '#38bdf8');
+          }
+
+          // Act 3: 09:30 Office draining / overtime red-blinking battery overhead
+          if (actIdx === 2) {
+            const isOvertime = mins >= 1020; // >= 17:00
+            const blink = !isOvertime || Math.sin(t * 9) > 0;
+            const bx = x - 3;
+            const by = headY - 7;
+            pxRect(aCtx, bx, by, 6, 4, '#141122');
+            px(aCtx, bx + 6, by + 1, '#141122');
+            const level = isOvertime ? 1 : Math.max(1, 4 - Math.floor((mins - 570) / 130));
+            const col = isOvertime ? '#ff2e54' : (level <= 2 ? '#fb923c' : '#facc15');
+            if (blink) {
+              pxRect(aCtx, bx + 1, by + 1, level, 2, col);
+              pxRect(eCtx, bx + 1, by + 1, level, 2, col);
+            }
+          }
+
+          // Act 4: 18:30 Evening subway little glowing house overhead
+          if (actIdx === 3) {
+            const hx = x - 3;
+            const hy = headY - 8 + Math.round(Math.sin(t * 2.5));
+            px(aCtx, hx + 2, hy, '#fbbf24');
+            pxRect(aCtx, hx + 1, hy + 1, 3, 1, '#f59e0b');
+            pxRect(aCtx, hx, hy + 2, 5, 3, '#fde68a');
+            px(aCtx, hx + 2, hy + 3, '#f97316');
+            pxRect(eCtx, hx + 1, hy + 1, 3, 3, '#fbbf24');
+          }
+
+          // Act 5: 20:30 Night apartment full green battery
+          if (actIdx === 4) {
+            const bx = x - 3;
+            const by = headY - 7;
+            pxRect(aCtx, bx, by, 6, 4, '#141122');
+            px(aCtx, bx + 6, by + 1, '#141122');
+            pxRect(aCtx, bx + 1, by + 1, 4, 2, '#22c55e');
+            pxRect(eCtx, bx + 1, by + 1, 4, 2, '#4ade80');
+          }
+        }
+      }
+
+      // Render both worlds (Outside & Inside) at 176x50
+      function renderWorlds(lensX, t, mins) {
+        const oA = outAlbedo.ctx;
+        const oE = outEmiss.ctx;
+        const iA = inAlbedo.ctx;
+        const iE = inEmiss.ctx;
+
+        oA.clearRect(0, 0, W, H);
+        oE.clearRect(0, 0, W, H);
+        iA.clearRect(0, 0, W, H);
+        iE.clearRect(0, 0, W, H);
+
+        // 1. Backgrounds per act (0..49, 49..74, 74..102, 102..127, 127..176)
+        // Act 1: 07:00 Morning Apartment (0..49)
+        oA.fillStyle = '#31343d';
+        oA.fillRect(0, 0, 49, GROUND_Y);
+        iA.fillStyle = '#1e1b3a';
+        iA.fillRect(0, 0, 49, GROUND_Y);
+
+        // Act 2: 08:15 Morning Subway (49..74)
+        oA.fillStyle = '#282b33';
+        oA.fillRect(49, 0, 25, GROUND_Y);
+        iA.fillStyle = '#132a3e';
+        iA.fillRect(49, 0, 25, GROUND_Y);
+
+        // Act 3: 09:30 Office (74..102)
+        oA.fillStyle = '#2e313a';
+        oA.fillRect(74, 0, 28, GROUND_Y);
+        iA.fillStyle = '#1f1d38';
+        iA.fillRect(74, 0, 28, GROUND_Y);
+
+        // Act 4: 18:30 Evening Subway (102..127)
+        oA.fillStyle = '#1e2028';
+        oA.fillRect(102, 0, 25, GROUND_Y);
+        iA.fillStyle = '#1b1236';
+        iA.fillRect(102, 0, 25, GROUND_Y);
+
+        // Act 5: 20:30 Night Apartment (127..176)
+        const lightsOff = mins >= 1365; // 22:45
+        oA.fillStyle = lightsOff ? '#15171e' : '#252832';
+        oA.fillRect(127, 0, 49, GROUND_Y);
+        iA.fillStyle = '#140f2d';
+        iA.fillRect(127, 0, 49, GROUND_Y);
+
+        // Seamless dissolve strips at x = 49, 74, 102, 127 (and x=0/176 wrap)
+        const seams = [49, 74, 102, 127];
+        for (const sx of seams) {
+          for (let dx = -2; dx <= 2; dx++) {
+            for (let y = 0; y < GROUND_Y; y++) {
+              const threshold = BAYER_4X4[y & 3][(sx + dx) & 3] / 16;
+              if (Math.abs(dx) * 0.28 < threshold) {
+                px(oA, sx + dx, y, '#262932');
+                px(iA, sx + dx, y, '#181836');
+              }
+            }
+          }
+        }
+
+        // Unified Ground across all 176px
+        oA.fillStyle = '#202229';
+        oA.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+        oA.fillStyle = '#474b57';
+        oA.fillRect(0, GROUND_Y, W, 1);
+
+        iA.fillStyle = '#151428';
+        iA.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+        iA.fillStyle = '#5b4b8a';
+        iA.fillRect(0, GROUND_Y, W, 1);
+
+        // --- ACT 1 PROPS: 07:00 Morning Apartment (x: 0..49) ---
+        // Venetian blinds (x: 5..18, y: 7..25)
+        drawOutlinedBox(oA, 5, 7, 13, 18, '#535866');
+        drawOutlinedBox(iA, 5, 7, 13, 18, '#38bdf8');
+        for (let by = 8; by < 24; by += 3) {
+          pxRect(oA, 6, by, 11, 1, '#7a8091');
+          pxRect(iA, 6, by, 11, 1, '#fde047');
+          pxRect(iE, 6, by, 11, 1, '#fef08a');
+        }
+        // SMF Wall Painting -> Neon Painting inside (x: 24..34, y: 9..19)
+        drawOutlinedBox(oA, 24, 9, 10, 10, '#444854');
+        // "SMF" pixel motif outside
+        pxRect(oA, 26, 12, 2, 4, '#8d93a3');
+        pxRect(oA, 29, 12, 2, 4, '#6e7382');
+        pxRect(oA, 32, 12, 1, 4, '#8d93a3');
+        // Neon painting inside
+        drawOutlinedBox(iA, 24, 9, 10, 10, '#120c26', '#f472b6');
+        pxRect(iA, 26, 11, 6, 6, '#ec4899');
+        pxRect(iA, 27, 12, 4, 4, '#22d3ee');
+        pxRect(iE, 25, 10, 8, 8, '#f472b6');
+        pxRect(iE, 27, 12, 4, 4, '#22d3ee');
+
+        // Coffee table & mug (x: 37..45, y: 31..41)
+        drawOutlinedBox(oA, 37, 34, 8, 7, '#4a4e59');
+        drawOutlinedBox(iA, 37, 34, 8, 7, '#7c2d12');
+        // Coffee mug
+        drawOutlinedBox(oA, 39, 30, 4, 4, '#9da3b0');
+        drawOutlinedBox(iA, 39, 30, 4, 4, '#f59e0b');
+        // Coffee star burst inside
+        const starT = Math.floor(t * 4) % 4;
+        px(iA, 40 - starT, 27 - starT, '#fde047');
+        px(iA, 42 + starT, 26 - starT, '#f472b6');
+        px(iA, 41, 25 - (starT % 2), '#22d3ee');
+        px(iE, 40 - starT, 27 - starT, '#fde047');
+        px(iE, 42 + starT, 26 - starT, '#f472b6');
+
+        // --- ACT 2 PROPS: 08:15 Morning Subway (x: 49..74) ---
+        // Subway window & passing tunnel lights
+        drawOutlinedBox(oA, 52, 10, 18, 14, '#1b1d24');
+        drawOutlinedBox(iA, 52, 10, 18, 14, '#0f172a', '#22d3ee');
+        const tunnelX = Math.floor((t * 28) % 18);
+        pxRect(oA, 52 + tunnelX, 13, 3, 2, '#9ca3af');
+        pxRect(oE, 52 + tunnelX, 13, 3, 2, '#6b7280');
+        pxRect(iA, 52 + tunnelX, 13, 4, 2, '#38bdf8');
+        pxRect(iE, 52 + tunnelX, 13, 4, 2, '#38bdf8');
+        // Hanging hand straps (拉环)
+        for (const hx of [55, 62, 68]) {
+          const sway = Math.round(Math.sin(t * 3 + hx) * 1);
+          pxRect(oA, hx, 3, 1, 5, '#525663');
+          pxRect(oA, hx - 1 + sway, 8, 3, 3, '#7b808c');
+          pxRect(iA, hx, 3, 1, 5, '#64748b');
+          pxRect(iA, hx - 1 + sway, 8, 3, 3, '#22d3ee');
+          px(iE, hx + sway, 9, '#22d3ee');
+        }
+
+        // --- ACT 3 PROPS: 09:30 Office (x: 74..102) ---
+        // Day/Night window (shifts to night as x approaches 102 or mins >= 1020)
+        const officeProgress = Math.max(0, Math.min(1, (lensX - 74) / 28));
+        const isDusk = officeProgress > 0.65 || mins >= 1020;
+        drawOutlinedBox(oA, 77, 8, 14, 15, isDusk ? '#1f2230' : '#7b8291');
+        drawOutlinedBox(iA, 77, 8, 14, 15, isDusk ? '#311042' : '#38bdf8');
+        if (isDusk) {
+          px(oA, 80, 11, '#9ca3af');
+          px(iA, 80, 11, '#fde047');
+          px(iE, 80, 11, '#fde047');
+        }
+        // Office desk & monitor
+        drawOutlinedBox(oA, 80, 32, 18, 9, '#464a57');
+        drawOutlinedBox(iA, 80, 32, 18, 9, '#334155');
+        // Monitor
+        drawOutlinedBox(oA, 86, 23, 9, 8, '#3b3f4a');
+        drawOutlinedBox(iA, 86, 23, 9, 8, '#1e1b4b', '#60a5fa');
+        // Monitor screen -> Blinking orange cat inside!
+        pxRect(iA, 87, 24, 7, 6, '#fb923c');
+        px(iA, 88, 24, '#f97316'); // cat ear
+        px(iA, 92, 24, '#f97316'); // cat ear
+        const catBlink = Math.sin(t * 2.8) > -0.82;
+        if (catBlink) {
+          px(iA, 89, 26, '#1e1b4b');
+          px(iA, 91, 26, '#1e1b4b');
+        } else {
+          pxRect(iA, 88, 26, 2, 1, '#1e1b4b');
+          pxRect(iA, 91, 26, 2, 1, '#1e1b4b');
+        }
+        pxRect(iE, 87, 24, 7, 6, '#fb923c');
+
+        // 17:00 Desk lamp
+        const lampOn = mins >= 1020 || officeProgress > 0.72;
+        pxRect(oA, 96, 27, 1, 5, '#6b7080');
+        pxRect(oA, 94, 25, 4, 2, lampOn ? '#d1d5db' : '#555a66');
+        pxRect(iA, 96, 27, 1, 5, '#94a3b8');
+        pxRect(iA, 94, 25, 4, 2, lampOn ? '#fde047' : '#64748b');
+        if (lampOn) {
+          pxRect(oE, 94, 26, 4, 2, '#9ca3af');
+          pxRect(iE, 93, 25, 6, 4, '#fde047');
+        }
+
+        // --- ACT 4 PROPS: 18:30 Evening Subway (x: 102..127) ---
+        drawOutlinedBox(oA, 105, 9, 19, 15, '#13151c');
+        drawOutlinedBox(iA, 105, 9, 19, 15, '#2e1065', '#c084fc');
+        // City lights outside / Violet starry sky inside
+        for (let s = 0; s < 5; s++) {
+          const sx = 107 + ((s * 4 + Math.floor(t * 6)) % 15);
+          const sy = 12 + (s * 3) % 10;
+          px(oA, sx, sy + 4, '#5e6370');
+          px(iA, sx, sy, s % 2 === 0 ? '#f0abfc' : '#67e8f9');
+          px(iE, sx, sy, s % 2 === 0 ? '#e879f9' : '#67e8f9');
+        }
+        // Spirit butterfly inside (星尘灵蝶)
+        const bfx = 114 + Math.round(Math.sin(t * 3.1) * 4);
+        const bfy = 16 + Math.round(Math.cos(t * 4.2) * 3);
+        px(iA, bfx - 1, bfy, '#e879f9');
+        px(iA, bfx + 1, bfy, '#e879f9');
+        px(iA, bfx, bfy + 1, '#a5f3fc');
+        px(iE, bfx - 1, bfy, '#f0abfc');
+        px(iE, bfx + 1, bfy, '#f0abfc');
+
+        // --- ACT 5 PROPS: 20:30 Night Apartment (x: 127..176) ---
+        // Window with crescent moon & clouds
+        drawOutlinedBox(oA, 134, 8, 22, 16, lightsOff ? '#0d0f14' : '#1e212b');
+        drawOutlinedBox(iA, 134, 8, 22, 16, '#1e1b4b', '#818cf8');
+        // Crescent moon (弯月)
+        pxRect(oA, 148, 11, 3, 4, '#7d8391');
+        px(oA, 148, 12, lightsOff ? '#0d0f14' : '#1e212b');
+        pxRect(iA, 148, 11, 3, 4, '#fef08a');
+        px(iA, 148, 12, '#1e1b4b');
+        pxRect(iE, 148, 11, 3, 4, '#fde047');
+        // Clouds inside
+        pxRect(iA, 137, 19, 7, 2, '#c4b5fd');
+        pxRect(iA, 139, 18, 4, 1, '#ddd6fe');
+        pxRect(iE, 137, 19, 7, 2, '#a78bfa');
+        // Spirit butterflies orbiting crescent moon
+        const mAng = t * 2.4;
+        const mbx = 149 + Math.round(Math.cos(mAng) * 5);
+        const mby = 13 + Math.round(Math.sin(mAng) * 3);
+        px(iA, mbx, mby, '#67e8f9');
+        px(iA, mbx + 1, mby - 1, '#f472b6');
+        px(iE, mbx, mby, '#67e8f9');
+        px(iE, mbx + 1, mby - 1, '#f472b6');
+
+        // Bed / Sofa at x: 158..172
+        drawOutlinedBox(oA, 158, 34, 14, 7, lightsOff ? '#262933' : '#3d414d');
+        drawOutlinedBox(iA, 158, 34, 14, 7, '#312e81', '#818cf8');
+
+        // 2. Protagonist locked at lens center
+        const actIdx = getActIndex(lensX);
+        drawProtagonist(oA, oE, lensX, actIdx, false, t, mins);
+        drawProtagonist(iA, iE, lensX, actIdx, true, t, mins);
+      }
+
+      // ---------------- WebGL Setup ----------------
+      const canvas = document.getElementById('glCanvas');
+      const gl = canvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false });
+
+      if (!gl) {
+        document.body.innerHTML = '<p style="color:#fff;padding:24px;">WebGL 不可用，请使用支持 WebGL 的现代浏览器。</p>';
+        return;
+      }
+
+      const QUAD_VS = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      // Pass 1: World Lighting + 4x4 Bayer Dithering + Saturation Split (into Dual FBOs)
+      const WORLD_FS = `
+        precision mediump float;
+        varying vec2 vUv;
+        uniform sampler2D uAlbedo;
+        uniform sampler2D uEmiss;
+        uniform float uIsInside;
+
+        float bayer4x4(vec2 p) {
+          int x = int(mod(p.x, 4.0));
+          int y = int(mod(p.y, 4.0));
+          int idx = y * 4 + x;
+          if (idx == 0) return 0.0/16.0;
+          if (idx == 1) return 8.0/16.0;
+          if (idx == 2) return 2.0/16.0;
+          if (idx == 3) return 10.0/16.0;
+          if (idx == 4) return 12.0/16.0;
+          if (idx == 5) return 4.0/16.0;
+          if (idx == 6) return 14.0/16.0;
+          if (idx == 7) return 6.0/16.0;
+          if (idx == 8) return 3.0/16.0;
+          if (idx == 9) return 11.0/16.0;
+          if (idx == 10) return 1.0/16.0;
+          if (idx == 11) return 9.0/16.0;
+          if (idx == 12) return 15.0/16.0;
+          if (idx == 13) return 7.0/16.0;
+          if (idx == 14) return 13.0/16.0;
+          return 5.0/16.0;
+        }
+
+        void main() {
+          vec2 uv = vec2(fract(vUv.x), 1.0 - vUv.y);
+          vec3 col = texture2D(uAlbedo, uv).rgb;
+          vec3 em = texture2D(uEmiss, uv).rgb;
+
+          // Warm top / Cool bottom lighting
+          float h = 1.0 - uv.y;
+          vec3 topWarm = vec3(1.06, 1.01, 0.94);
+          vec3 botCool = vec3(0.86, 0.92, 1.08);
+          col *= mix(botCool, topWarm, h);
+
+          // 4x4 Bayer dithering quantization
+          vec2 pxCoord = floor(vec2(uv.x * 176.0, uv.y * 50.0));
+          float d = (bayer4x4(pxCoord) - 0.5) * 0.075;
+          col = floor((col + d) * 14.0 + 0.5) / 14.0;
+
+          if (uIsInside < 0.5) {
+            // Outside: Low-saturation sketch gray
+            float luma = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(luma), col, 0.16);
+            col += em * 0.25;
+          } else {
+            // Inside: High-saturation full color + glowing emission
+            float luma = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(luma), col, 1.38);
+            col += em * 0.95;
+          }
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      // Pass 2: Composite + Jelly Lens + Bloom + 1px X-axis Periodic Wraparound
+      const COMPOSITE_FS = `
+        precision mediump float;
+        varying vec2 vUv;
+        uniform sampler2D uWorldOut;
+        uniform sampler2D uWorldIn;
+        uniform sampler2D uEmissIn;
+        uniform vec2 uRes;
+        uniform float uLensX; // in [0, 176)
+        uniform vec2 uStretch; // jelly squash/stretch from spring physics
+        uniform float uTime;
+
+        vec3 sampleWrapped(sampler2D tex, vec2 uv) {
+          return texture2D(tex, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).rgb;
+        }
+
+        vec3 sampleBloom(vec2 uv) {
+          vec3 sum = vec3(0.0);
+          vec2 texel = vec2(1.0 / 176.0, 1.0 / 50.0);
+          for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+              float w = 1.0 / (1.0 + float(dx*dx + dy*dy));
+              vec2 suv = vec2(fract(uv.x + float(dx) * texel.x), clamp(uv.y + float(dy) * texel.y, 0.0, 1.0));
+              sum += texture2D(uEmissIn, suv).rgb * w;
+            }
+          }
+          return sum * 0.14;
+        }
+
+        void main() {
+          vec2 uv = vUv;
+          // Aspect-corrected space in virtual 176x50 units
+          vec2 p = vec2(uv.x * 176.0, uv.y * 50.0);
+
+          // Shortest periodic X distance for seamless wraparound (1px exit right -> 1px enter left)
+          float dx = p.x - uLensX;
+          if (dx > 88.0) dx -= 176.0;
+          if (dx < -88.0) dx += 176.0;
+          float dy = p.y - 25.0;
+
+          // Apply jelly spring deformation (stretch X / squash Y)
+          vec2 rel = vec2(dx / uStretch.x, dy / uStretch.y);
+          float R = 21.5;
+          float dist = length(rel);
+          float normR = dist / R;
+
+          vec3 outCol = sampleWrapped(uWorldOut, uv);
+
+          if (normR < 1.0) {
+            vec2 sampleUv;
+            vec3 inCol;
+
+            if (normR < 0.68) {
+              // Center 68%: Zero-distortion 1.16x flat-field magnification
+              vec2 magRel = rel / 1.16;
+              vec2 worldP = vec2(uLensX + magRel.x * uStretch.x, 25.0 + magRel.y * uStretch.y);
+              sampleUv = vec2(fract(worldP.x / 176.0), worldP.y / 50.0);
+              inCol = sampleWrapped(uWorldIn, sampleUv) + sampleBloom(vec2(sampleUv.x, 1.0 - sampleUv.y));
+            } else {
+              // Outer 32%: Thick glass refraction + RGB chromatic dispersion + Fresnel highlight
+              float ringT = (normR - 0.68) / 0.32;
+              vec2 dir = normalize(rel + vec2(0.0001));
+              float refractMag = mix(1.16, 1.48, ringT * ringT);
+              vec2 baseRel = rel / refractMag;
+
+              float disp = ringT * 1.15;
+              vec2 rRel = baseRel + dir * disp * 0.55;
+              vec2 gRel = baseRel;
+              vec2 bRel = baseRel - dir * disp * 0.55;
+
+              vec2 uvR = vec2(fract((uLensX + rRel.x * uStretch.x) / 176.0), (25.0 + rRel.y * uStretch.y) / 50.0);
+              vec2 uvG = vec2(fract((uLensX + gRel.x * uStretch.x) / 176.0), (25.0 + gRel.y * uStretch.y) / 50.0);
+              vec2 uvB = vec2(fract((uLensX + bRel.x * uStretch.x) / 176.0), (25.0 + bRel.y * uStretch.y) / 50.0);
+
+              inCol.r = sampleWrapped(uWorldIn, uvR).r;
+              inCol.g = sampleWrapped(uWorldIn, uvG).g;
+              inCol.b = sampleWrapped(uWorldIn, uvB).b;
+              inCol += sampleBloom(vec2(uvG.x, 1.0 - uvG.y)) * 1.15;
+
+              // Fresnel rim & specular highlight
+              float fresnel = pow(ringT, 2.4);
+              inCol += vec3(0.45, 0.78, 1.0) * fresnel * 0.42;
+
+              // Top-left glossy glass highlight
+              float spec = smoothstep(0.55, 0.95, dot(dir, normalize(vec2(-0.65, 0.75)))) * smoothstep(0.68, 0.96, normR);
+              inCol += vec3(1.0) * spec * 0.48;
+            }
+
+            // Anti-aliased 1px glass edge
+            float edge = smoothstep(1.0, 0.955, normR);
+            vec3 rimCol = vec3(0.75, 0.9, 1.0);
+            vec3 finalIn = mix(rimCol, inCol, smoothstep(0.99, 0.94, normR));
+            gl_FragColor = vec4(mix(outCol, finalIn, edge), 1.0);
+          } else {
+            // Subtle outer drop shadow around jelly sphere
+            float shadow = smoothstep(1.14, 1.0, normR) * 0.32;
+            gl_FragColor = vec4(outCol * (1.0 - shadow), 1.0);
+          }
+        }
+      `;
+
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          console.error(gl.getShaderInfoLog(s));
+        }
+        return s;
+      }
+
+      function createProgram(vsSrc, fsSrc) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(p);
+        return p;
+      }
+
+      const worldProg = createProgram(QUAD_VS, WORLD_FS);
+      const compProg = createProgram(QUAD_VS, COMPOSITE_FS);
+
+      const quadBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+      function createTexture(filter = gl.NEAREST) {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return t;
+      }
+
+      const texOutA = createTexture(gl.NEAREST);
+      const texOutE = createTexture(gl.NEAREST);
+      const texInA = createTexture(gl.NEAREST);
+      const texInE = createTexture(gl.NEAREST);
+
+      function createFBO(w, h) {
+        const tex = createTexture(gl.NEAREST);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex };
+      }
+
+      const fboOut = createFBO(W, H);
+      const fboIn = createFBO(W, H);
+
+      function uploadCanvasTex(tex, c) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      }
+
+      // ---------------- Spring Physics & Interaction ----------------
+      let lensX = 20.0;
+      let targetX = null;
+      let velX = 0.0;
+      let stretchX = 1.0;
+      let stretchVel = 0.0;
+      let isDragging = false;
+      let dragLastClientX = 0;
+      let autoPlay = false;
+
+      const pillFrame = document.getElementById('pillFrame');
+      const timeCapsule = document.getElementById('timeCapsule');
+      const capsuleDot = document.getElementById('capsuleDot');
+      const capsuleTime = document.getElementById('capsuleTime');
+      const capsuleAct = document.getElementById('capsuleAct');
+      const outsideDesc = document.getElementById('outsideDesc');
+      const insideDesc = document.getElementById('insideDesc');
+      const actBtns = Array.from(document.querySelectorAll('.act-btn'));
+      const autoPlayBtn = document.getElementById('autoPlayBtn');
+      const resetBtn = document.getElementById('resetBtn');
+
+      function resizeCanvas() {
+        const rect = pillFrame.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(352, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(100, Math.floor(rect.height * dpr));
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // Pointer drag
+      pillFrame.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        autoPlay = false;
+        autoPlayBtn.classList.remove('active');
+        autoPlayBtn.textContent = '▶ 自动巡游';
+        targetX = null;
+        dragLastClientX = e.clientX;
+        pillFrame.classList.add('dragging');
+        pillFrame.setPointerCapture(e.pointerId);
+      });
+
+      pillFrame.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const rect = pillFrame.getBoundingClientRect();
+        const dxPx = e.clientX - dragLastClientX;
+        dragLastClientX = e.clientX;
+        const deltaWorld = (dxPx / rect.width) * W;
+        lensX = wrapX(lensX + deltaWorld);
+        velX = deltaWorld * 0.65;
+        // Stretch jelly during drag
+        stretchVel += Math.min(0.28, Math.abs(deltaWorld) * 0.06);
+      });
+
+      function endDrag() {
+        if (!isDragging) return;
+        isDragging = false;
+        pillFrame.classList.remove('dragging');
+      }
+      pillFrame.addEventListener('pointerup', endDrag);
+      pillFrame.addEventListener('pointercancel', endDrag);
+
+      // Wheel scroll
+      pillFrame.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        autoPlay = false;
+        autoPlayBtn.classList.remove('active');
+        autoPlayBtn.textContent = '▶ 自动巡游';
+        targetX = null;
+        const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.045;
+        velX += d * 0.35;
+        stretchVel += Math.min(0.18, Math.abs(d) * 0.04);
+      }, { passive: false });
+
+      // Keyboard arrows
+      const keysDown = new Set();
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          autoPlay = false;
+          autoPlayBtn.classList.remove('active');
+          autoPlayBtn.textContent = '▶ 自动巡游';
+          targetX = null;
+          keysDown.add(e.key);
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        keysDown.delete(e.key);
+      });
+
+      // Act quick buttons
+      actBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          autoPlay = false;
+          autoPlayBtn.classList.remove('active');
+          autoPlayBtn.textContent = '▶ 自动巡游';
+          targetX = parseFloat(btn.dataset.x);
+        });
+      });
+
+      autoPlayBtn.addEventListener('click', () => {
+        autoPlay = !autoPlay;
+        targetX = null;
+        autoPlayBtn.classList.toggle('active', autoPlay);
+        autoPlayBtn.textContent = autoPlay ? '⏸ 暂停巡游' : '▶ 自动巡游';
+      });
+
+      resetBtn.addEventListener('click', () => {
+        autoPlay = false;
+        autoPlayBtn.classList.remove('active');
+        autoPlayBtn.textContent = '▶ 自动巡游';
+        targetX = 0.0;
+      });
+
+      let lastActIdx = -1;
+      function updateHUD(mins) {
+        const actIdx = getActIndex(lensX);
+        capsuleTime.textContent = formatTime(mins);
+
+        // Position capsule at bottom edge of lens (clamped softly within pill)
+        const pct = Math.max(16, Math.min(84, (lensX / W) * 100));
+        timeCapsule.style.left = `${pct}%`;
+
+        if (actIdx !== lastActIdx) {
+          lastActIdx = actIdx;
+          const info = ACT_INFO[actIdx];
+          capsuleAct.textContent = info.name;
+          capsuleDot.style.background = info.color;
+          capsuleDot.style.boxShadow = `0 0 8px ${info.color}`;
+          outsideDesc.textContent = info.out;
+          insideDesc.textContent = info.inDesc;
+          actBtns.forEach((b, i) => b.classList.toggle('active', i === actIdx));
+        }
+      }
+
+      // ---------------- Main Render Loop ----------------
+      let lastTime = performance.now();
+
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const t = now / 1000;
+
+        // Keyboard movement
+        if (keysDown.has('ArrowRight')) velX += 38 * dt;
+        if (keysDown.has('ArrowLeft')) velX -= 38 * dt;
+
+        // Auto-play cruise
+        if (autoPlay) {
+          velX += (8.5 - velX) * 4.0 * dt;
+        }
+
+        // Smooth glide to clicked act target
+        if (targetX !== null) {
+          let diff = targetX - lensX;
+          if (diff > 88) diff -= 176;
+          if (diff < -88) diff += 176;
+          velX = diff * 5.5;
+          if (Math.abs(diff) < 0.15) {
+            lensX = wrapX(targetX);
+            velX = 0;
+            targetX = null;
+          }
+        }
+
+        if (!isDragging) {
+          lensX = wrapX(lensX + velX * dt * 12);
+          velX *= Math.pow(0.08, dt);
+        }
+
+        // Spring physics for jelly squash & stretch (Hooke's law + damping)
+        const targetStretch = 1.0 + Math.min(0.22, Math.abs(velX) * 0.035);
+        const springForce = (targetStretch - stretchX) * 165.0;
+        stretchVel = (stretchVel + springForce * dt) * Math.pow(0.06, dt);
+        stretchX = Math.max(0.84, Math.min(1.26, stretchX + stretchVel * dt));
+        const stretchY = 1.0 / Math.sqrt(stretchX);
+
+        const mins = xToMinutes(lensX);
+
+        // 1. Draw Outside & Inside Albedo + Emission (176x50)
+        renderWorlds(lensX, t, mins);
+        uploadCanvasTex(texOutA, outAlbedo.canvas);
+        uploadCanvasTex(texOutE, outEmiss.canvas);
+        uploadCanvasTex(texInA, inAlbedo.canvas);
+        uploadCanvasTex(texInE, inEmiss.canvas);
+
+        // 2. Render Outside & Inside into Dual FBOs (176x50)
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.useProgram(worldProg);
+        const posLoc1 = gl.getAttribLocation(worldProg, 'aPos');
+        gl.enableVertexAttribArray(posLoc1);
+        gl.vertexAttribPointer(posLoc1, 2, gl.FLOAT, false, 0, 0);
+
+        gl.viewport(0, 0, W, H);
+
+        // FBO Outside
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboOut.fbo);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texOutA);
+        gl.uniform1i(gl.getUniformLocation(worldProg, 'uAlbedo'), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, texOutE);
+        gl.uniform1i(gl.getUniformLocation(worldProg, 'uEmiss'), 1);
+        gl.uniform1f(gl.getUniformLocation(worldProg, 'uIsInside'), 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // FBO Inside
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboIn.fbo);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texInA);
+        gl.uniform1i(gl.getUniformLocation(worldProg, 'uAlbedo'), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, texInE);
+        gl.uniform1i(gl.getUniformLocation(worldProg, 'uEmiss'), 1);
+        gl.uniform1f(gl.getUniformLocation(worldProg, 'uIsInside'), 1.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // 3. Final Composite Pass to Screen with Jelly Lens & Bloom
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(compProg);
+        const posLoc2 = gl.getAttribLocation(compProg, 'aPos');
+        gl.enableVertexAttribArray(posLoc2);
+        gl.vertexAttribPointer(posLoc2, 2, gl.FLOAT, false, 0, 0);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboOut.tex);
+        gl.uniform1i(gl.getUniformLocation(compProg, 'uWorldOut'), 0);
+
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fboIn.tex);
+        gl.uniform1i(gl.getUniformLocation(compProg, 'uWorldIn'), 1);
+
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, texInE);
+        gl.uniform1i(gl.getUniformLocation(compProg, 'uEmissIn'), 2);
+
+        gl.uniform2f(gl.getUniformLocation(compProg, 'uRes'), canvas.width, canvas.height);
+        gl.uniform1f(gl.getUniformLocation(compProg, 'uLensX'), lensX);
+        gl.uniform2f(gl.getUniformLocation(compProg, 'uStretch'), stretchX, stretchY);
+        gl.uniform1f(gl.getUniformLocation(compProg, 'uTime'), t);
+
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        updateHUD(mins);
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
